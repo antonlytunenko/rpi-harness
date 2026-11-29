@@ -28,24 +28,28 @@ def test_read_repo_urls_strips_whitespace(tmp_path):
 
 def test_find_labeled_items_calls_gh_and_parses_json():
     fake_issue = {"number": 1, "title": "bug", "updatedAt": "2026-01-01T00:00:00Z", "labels": [{"name": "agent-research"}]}
-    fake_pr = {"number": 2, "title": "fix", "updatedAt": "2026-01-02T00:00:00Z", "labels": [{"name": "agent-plan"}]}
 
     def fake_run(cmd, **kwargs):
         m = MagicMock()
         m.returncode = 0
-        if "issue" in cmd:
-            m.stdout = json.dumps([fake_issue])
-        else:
-            m.stdout = json.dumps([fake_pr])
+        m.stdout = json.dumps([fake_issue])
         return m
 
     with patch("harness.scanner.subprocess.run", side_effect=fake_run) as mock_run:
-        items = find_labeled_items("https://github.com/owner/repo", ["agent-research", "agent-plan"])
+        items = find_labeled_items(
+            "https://github.com/owner/repo", "issue", ["agent-research", "agent-plan"]
+        )
 
-    assert len(items) == 2
-    kinds = {i["kind"] for i in items}
-    assert kinds == {"issue", "pr"}
+    # one gh call per label, all using the requested kind
     assert mock_run.call_count == 2
+    assert [c.args[0][1] for c in mock_run.call_args_list] == ["issue", "issue"]
+    assert [c.args[0][c.args[0].index("--label") + 1] for c in mock_run.call_args_list] == [
+        "agent-research",
+        "agent-plan",
+    ]
+    assert len(items) == 2
+    assert {i["kind"] for i in items} == {"issue"}
+    assert all(i["repo_url"] == "https://github.com/owner/repo" for i in items)
 
 
 def test_find_labeled_items_handles_gh_failure():
@@ -56,7 +60,7 @@ def test_find_labeled_items_handles_gh_failure():
         return m
 
     with patch("harness.scanner.subprocess.run", side_effect=fake_run):
-        items = find_labeled_items("https://github.com/owner/repo", ["agent-research"])
+        items = find_labeled_items("https://github.com/owner/repo", "pr", ["agent-research"])
 
     assert items == []
 

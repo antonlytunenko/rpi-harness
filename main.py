@@ -67,8 +67,8 @@ def main() -> None:
         labeled_items_found = 0
         for repo_url in repo_urls:
             items = (
-                find_labeled_items(repo_url, ISSUE_LABELS)
-                + find_labeled_items(repo_url, PR_LABELS)
+                find_labeled_items(repo_url, "issue", ISSUE_LABELS)
+                + find_labeled_items(repo_url, "pr", PR_LABELS)
             )
             for item in items:
                 labeled_items_found += 1
