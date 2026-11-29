@@ -34,9 +34,8 @@ def test_find_labeled_items_called_with_issue_labels_and_pr_labels(tmp_path):
 
     calls = mock_find.call_args_list
     assert len(calls) == 2
-    label_sets = [c.args[1] for c in calls]
-    assert m.ISSUE_LABELS in label_sets
-    assert m.PR_LABELS in label_sets
+    by_kind = {c.args[1]: c.args[2] for c in calls}
+    assert by_kind == {"issue": m.ISSUE_LABELS, "pr": m.PR_LABELS}
 
 
 def test_agent_ready_in_issue_labels():
