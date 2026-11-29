@@ -18,6 +18,28 @@ logger = logging.getLogger(__name__)
 ALLOW_HOST_ENV = "HARNESS_ALLOW_HOST"
 SANDBOX_REFUSED_EXIT_CODE = 2
 
+GIT_NAME_ENV = "HARNESS_GIT_NAME"
+GIT_EMAIL_ENV = "HARNESS_GIT_EMAIL"
+DEFAULT_GIT_NAME = "rpi-harness"
+DEFAULT_GIT_EMAIL = "rpi-harness@users.noreply.github.com"
+
+
+def git_identity_env() -> dict[str, str]:
+    """Author/committer identity for commits the agent makes in the sandbox.
+
+    Set explicitly (environment variables beat git config) so every run commits as a
+    known identity instead of one the agent invents. Override with
+    ``HARNESS_GIT_NAME`` / ``HARNESS_GIT_EMAIL``.
+    """
+    name = os.environ.get(GIT_NAME_ENV) or DEFAULT_GIT_NAME
+    email = os.environ.get(GIT_EMAIL_ENV) or DEFAULT_GIT_EMAIL
+    return {
+        "GIT_AUTHOR_NAME": name,
+        "GIT_COMMITTER_NAME": name,
+        "GIT_AUTHOR_EMAIL": email,
+        "GIT_COMMITTER_EMAIL": email,
+    }
+
 
 def _sandbox_config(backend: AgentBackend) -> SandboxConfig:
     return SandboxConfig(
@@ -51,7 +73,7 @@ def invoke_agent(
         return result.returncode
 
     try:
-        env = build_agent_env(repo_url, backend, provider)
+        env = {**git_identity_env(), **build_agent_env(repo_url, backend, provider)}
     except MissingCredentialError as exc:
         logger.error(
             "%s; refusing to run without credentials "
