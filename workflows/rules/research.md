@@ -1,5 +1,5 @@
 ---
-applyTo: .tickets/ticket*/RESEARCH.md
+scope: .tickets/ticket*/RESEARCH.md
 ---
 
 # Research Phase Constraints

@@ -1,5 +1,5 @@
 ---
-applyTo: .tickets/ticket*/PLAN.md
+scope: .tickets/ticket*/PLAN.md
 ---
 
 # Plan Phase Constraints

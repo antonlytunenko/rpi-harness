@@ -6,6 +6,7 @@ import logging
 import pathlib
 import time
 
+from harness.backends import BACKENDS, DEFAULT_BACKEND, get_backend
 from harness.run import run_item
 from harness.scanner import find_labeled_items, read_repo_urls
 
@@ -35,7 +36,14 @@ def main() -> None:
         default=300,
         help="Poll interval in seconds (default: 300)",
     )
+    parser.add_argument(
+        "--agent",
+        choices=sorted(BACKENDS),
+        default=DEFAULT_BACKEND,
+        help=f"Agent backend (default: {DEFAULT_BACKEND})",
+    )
     args = parser.parse_args()
+    backend = get_backend(args.agent)
 
     pathlib.Path(args.work_dir).mkdir(parents=True, exist_ok=True)
 
@@ -72,7 +80,8 @@ def main() -> None:
             for item in items:
                 labeled_items_found += 1
                 run_item(
-                    repo_url, item["kind"], item["number"], args.work_dir, HARNESS_ROOT
+                    repo_url, item["kind"], item["number"], args.work_dir, HARNESS_ROOT,
+                    backend=backend,
                 )
 
         if repo_urls and labeled_items_found == 0:

@@ -1,11 +1,10 @@
 ---
-mode: agent
 description: Implement phase task — execute PLAN.md step by step, write code and tests, run tests (max 3 iterations), then notify human.
 tools:
-  - codebase
-  - readFile
-  - editFiles
-  - runCommands
+  - search
+  - read
+  - edit
+  - shell
 ---
 
 You are executing the **Implement** phase of the harness workflow.

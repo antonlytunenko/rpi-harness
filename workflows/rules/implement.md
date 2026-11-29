@@ -1,5 +1,5 @@
 ---
-applyTo: "**/*.{py,js,ts,go,rb}"
+scope: "**/*.{py,js,ts,go,rb}"
 ---
 
 # Implement Phase Constraints

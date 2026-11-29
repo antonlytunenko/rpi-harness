@@ -1,10 +1,9 @@
 ---
-mode: agent
 description: Plan phase task — read RESEARCH.md and produce a concrete, traceable PLAN.md. Do not write code.
 tools:
-  - readFile
-  - editFiles
-  - runCommands
+  - read
+  - edit
+  - shell
 ---
 
 You are executing the **Plan** phase of the harness workflow.

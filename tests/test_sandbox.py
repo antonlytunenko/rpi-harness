@@ -74,9 +74,10 @@ def test_proxy_argv_is_hardened_unmounted_and_carries_allowlist():
     assert allowed == ["github.com", "*.example.org"]
 
 
-def test_default_allowlist_has_no_wildcard_everything():
+def test_default_allowlist_is_github_only_and_has_no_wildcard_everything():
     hosts = SandboxConfig().allowed_hosts
     assert "*" not in hosts and "*." not in hosts
+    assert not any("copilot" in h for h in hosts)
 
 
 def _patched(**overrides):

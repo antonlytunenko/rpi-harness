@@ -27,15 +27,13 @@ SETUP_FAILED_EXIT_CODE = 125
 PROXY_PORT = 3128
 PROXY_SCRIPT = "/opt/harness/egress_proxy.py"
 
-# Hosts needed for git/gh and the Copilot CLI. Extra hosts can be added through
-# SandboxConfig.allowed_hosts (``*.example.com`` matches subdomains only).
-DEFAULT_ALLOWED_HOSTS: tuple[str, ...] = (
+# Hosts every run needs for git/gh. A backend adds its own model-provider hosts
+# (AgentBackend.allowed_hosts). ``*.example.com`` matches subdomains only.
+GITHUB_HOSTS: tuple[str, ...] = (
     "github.com",
     "api.github.com",
     "codeload.github.com",
     "*.githubusercontent.com",
-    "api.githubcopilot.com",
-    "*.githubcopilot.com",
 )
 
 
@@ -46,7 +44,7 @@ class SandboxConfig:
     cpus: str = "2"
     pids_limit: int = 512
     timeout_s: int = 3600
-    allowed_hosts: tuple[str, ...] = DEFAULT_ALLOWED_HOSTS
+    allowed_hosts: tuple[str, ...] = GITHUB_HOSTS
 
 
 class SandboxSetupError(RuntimeError):

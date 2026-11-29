@@ -1,11 +1,10 @@
 ---
-mode: agent
 description: Research phase task — analyze the codebase and issue, then produce RESEARCH.md. Do not write implementation code.
 tools:
-  - codebase
-  - readFile
-  - editFiles
-  - runCommands
+  - search
+  - read
+  - edit
+  - shell
 ---
 
 You are executing the **Research** phase of the harness workflow.
