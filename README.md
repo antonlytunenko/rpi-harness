@@ -103,3 +103,24 @@ rpi-harness/
 │   └── runner.py         # Invoke gh copilot suggest in the cloned workspace
 └── tests/                # pytest unit tests for each module
 ```
+
+
+## Local model: opencode + Ollama
+
+`--agent opencode` runs [opencode](https://opencode.ai) in the sandbox against an Ollama
+server on your machine. No model credential is needed (only `HARNESS_GH_TOKEN`).
+
+```bash
+OLLAMA_CONTEXT_LENGTH=32768 ollama serve      # Ollama's default 4k context is too small
+ollama pull qwen3-coder:30b                   # any model with tool support
+python -m harness build-image --agent opencode
+python -m harness run --agent opencode --repo URL --kind issue --number N --work-dir DIR
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HARNESS_OLLAMA_URL` | `http://host.docker.internal:11434` | Ollama as the sandbox sees it |
+| `HARNESS_OLLAMA_MODEL` | `qwen3-coder:30b` | model tag |
+| `HARNESS_ADD_HOST_GATEWAY` | unset | set to `1` on native Linux (also bind Ollama to `0.0.0.0`) |
+
+The egress proxy gets exactly one extra rule for the Ollama `host:port`; nothing else opens.

@@ -2,8 +2,10 @@
 
 Runs as a sidecar container next to the sandboxed agent. The agent sits on a
 Docker ``--internal`` network with no route out, so this proxy is its only path
-to the internet. It tunnels ``CONNECT host:443`` for allowlisted hostnames and
-refuses everything else (other methods, other ports, IP literals, unlisted hosts).
+to the internet. It tunnels ``CONNECT host:443`` for allowlisted hostnames (plus
+explicit ``host:port`` rules, e.g. a local Ollama). Plain ``http://`` requests are
+forwarded only to those explicit non-443 rules. Everything else is refused (other
+ports, IP literals, unlisted hosts).
 
 It is copied into the agent image and runs there, so it must not import anything
 from the rest of the harness package.
@@ -20,17 +22,33 @@ CONNECT_TIMEOUT_S = 10
 MAX_HEADER_BYTES = 8192
 
 
-def host_allowed(host: str, patterns: list[str]) -> bool:
-    """Return True when *host* matches an allowlist pattern.
+def split_rule(rule: str) -> tuple[str, int]:
+    """Split an allowlist rule into ``(host pattern, port)``.
+
+    ``example.com`` means port 443; ``example.com:11434`` allows exactly that port
+    (and then *not* 443). Used for non-TLS endpoints such as a local Ollama.
+    """
+    name, sep, port = rule.rpartition(":")
+    if sep and port.isdigit():
+        return name, int(port)
+    return rule, ALLOWED_PORT
+
+
+def host_allowed(host: str, patterns: list[str], port: int = ALLOWED_PORT) -> bool:
+    """Return True when *host*:*port* matches an allowlist rule.
 
     ``example.com`` matches exactly; ``*.example.com`` matches any subdomain but
-    not ``example.com`` itself. Matching is case-insensitive and ignores a
-    trailing dot.
+    not ``example.com`` itself. A rule without a port covers port 443 only; a
+    ``host:port`` rule covers exactly that port. Matching is case-insensitive and
+    ignores a trailing dot.
     """
     host = host.lower().rstrip(".")
     if not host:
         return False
-    for pattern in patterns:
+    for rule in patterns:
+        pattern, rule_port = split_rule(rule)
+        if rule_port != port:
+            continue
         pattern = pattern.lower().rstrip(".")
         if pattern.startswith("*."):
             if host.endswith(pattern[1:]) and len(host) > len(pattern) - 1:
@@ -49,6 +67,38 @@ def parse_connect(request_line: str) -> tuple[str, int] | None:
     if not sep or not port.isdigit():
         return None
     return host.strip("[]"), int(port)
+
+
+_HOP_HEADERS = (b"connection", b"proxy-connection", b"keep-alive")
+
+
+def parse_http_forward(head: bytes) -> tuple[str, int, bytes] | None:
+    """Rewrite a proxy-style ``METHOD http://host:port/path`` request for the origin.
+
+    Returns ``(host, port, rewritten head)`` or None when *head* is not such a request.
+    The request is forced to ``Connection: close`` so one connection carries exactly
+    one request to the one destination that was checked; the client reconnects (and is
+    checked again) for the next.
+    """
+    lines = head.split(b"\r\n")
+    parts = lines[0].decode("latin-1").split()
+    if len(parts) != 3 or not parts[1].lower().startswith("http://"):
+        return None
+    method, target, version = parts
+    rest = target[len("http://"):]
+    authority, slash, path = rest.partition("/")
+    host, sep, port = authority.rpartition(":")
+    if not sep:
+        host, port = authority, "80"
+    if not host or "@" in authority or not port.isdigit():
+        return None
+    out = [f"{method} /{path} {version}".encode("latin-1")]
+    out += [
+        line for line in lines[1:]
+        if line and line.split(b":", 1)[0].strip().lower() not in _HOP_HEADERS
+    ]
+    out.append(b"Connection: close")
+    return host.strip("[]"), int(port), b"\r\n".join(out) + b"\r\n\r\n"
 
 
 def _log(verdict: str, detail: str) -> None:
@@ -91,13 +141,20 @@ async def handle(
 
     request_line = head.split(b"\r\n", 1)[0].decode("latin-1")
     target = parse_connect(request_line)
+    forward: bytes | None = None
     if target is None:
-        _log("DENY", f"non-CONNECT request: {request_line[:80]!r}")
-        await _reply(writer, "405 Method Not Allowed")
-        return
+        # Plain HTTP is only for explicit non-443 rules (a local Ollama), never for
+        # the TLS hosts: those must stay encrypted end to end through CONNECT.
+        plain = parse_http_forward(head)
+        if plain is None or plain[1] == ALLOWED_PORT:
+            _log("DENY", f"non-CONNECT request: {request_line[:80]!r}")
+            await _reply(writer, "405 Method Not Allowed")
+            return
+        host, port, forward = plain
+    else:
+        host, port = target
 
-    host, port = target
-    if port != ALLOWED_PORT or not host_allowed(host, patterns):
+    if not host_allowed(host, patterns, port):
         _log("DENY", f"{host}:{port}")
         await _reply(writer, "403 Forbidden")
         return
@@ -111,9 +168,13 @@ async def handle(
         await _reply(writer, "502 Bad Gateway")
         return
 
-    _log("ALLOW", f"{host}:{port}")
-    writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
-    await writer.drain()
+    _log("ALLOW", f"{host}:{port}" + (" http" if forward is not None else ""))
+    if forward is None:
+        writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+        await writer.drain()
+    else:
+        up_writer.write(forward)
+        await up_writer.drain()
     await asyncio.gather(_pipe(reader, up_writer), _pipe(up_reader, writer))
 
 

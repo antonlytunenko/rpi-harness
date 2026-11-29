@@ -147,3 +147,13 @@ def test_timeout_kills_container_and_cleans_up():
     assert calls[-1][:2] == ["docker", "kill"]
     assert calls[-1][2] == calls[0][calls[0].index("--name") + 1]
     stop.assert_called_once()
+
+
+def test_host_gateway_is_opt_in_and_only_for_the_proxy():
+    plain = build_proxy_argv("p", "n", SandboxConfig(), 501, 20)
+    assert "--add-host" not in plain          # Docker/Rancher Desktop resolve it natively
+    cfg = SandboxConfig(allowed_hosts=("host.docker.internal:11434",), host_gateway=True)
+    argv = build_proxy_argv("p", "n", cfg, 501, 20)
+    assert _value(argv, "--add-host") == "host.docker.internal:host-gateway"
+    assert argv.index("--add-host") < argv.index(cfg.image)
+    assert "--add-host" not in _argv(config=cfg)   # the agent container never gets it

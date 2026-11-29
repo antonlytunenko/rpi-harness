@@ -17,10 +17,14 @@ def scalar(value: str) -> str:
 
 
 def frontmatter(fields: list[tuple[str, object]]) -> str:
-    """Render ``key: value`` pairs; list values become ``- item`` lines."""
+    """Render ``key: value`` pairs; lists become ``- item`` lines, dicts ``k: v`` lines."""
     lines = ["---"]
     for key, value in fields:
-        if isinstance(value, list):
+        if isinstance(value, dict):
+            lines.append(f"{key}:")
+            lines.extend(f"  {k}: {str(v).lower() if isinstance(v, bool) else scalar(str(v))}"
+                         for k, v in value.items())
+        elif isinstance(value, list):
             lines.append(f"{key}:")
             lines.extend(f"  - {item}" for item in value)
         else:
