@@ -121,6 +121,19 @@ with `--allow-all-tools` on the host, which is the largest risk. Order: 1 → 4 
   invented `harness@example.com`), and the image configures git to authenticate to
   github.com through `gh auth git-credential` (reads the per-run `GH_TOKEN`; other hosts get
   no credentials). Verified inside both images. Copilot after these two changes not re-run.
+- opencode + Ollama backend (`--agent opencode`, `harness/backends/opencode.py`): a keyless,
+  fully local model. New interface bit: `needs_model_token = False` (only the repo token is
+  required). Provider config is passed as `OPENCODE_CONFIG_CONTENT` (not written to the
+  workspace, so a repo's own `opencode.json` cannot redirect the model). Egress: one extra
+  proxy rule `host.docker.internal:11434`; the proxy now accepts `host:port` rules and forwards
+  plain `http://` requests only to explicit non-443 rules (TLS hosts stay CONNECT-only).
+  Env: `HARNESS_OLLAMA_URL`, `HARNESS_OLLAMA_MODEL` (default `qwen3-coder:30b`),
+  `HARNESS_ADD_HOST_GATEWAY=1` on native Linux only (Docker/Rancher Desktop resolve
+  `host.docker.internal` themselves; forcing `host-gateway` there pointed at the VM).
+  Verified live (Rancher Desktop): opencode in the sandbox wrote a file via host Ollama; the
+  only allowed egress was Ollama; `harness` agent resolves. Not verified: a full
+  issue-to-PR run with a local model, Linux. Ollama needs a bigger context than its 4k default
+  (`OLLAMA_CONTEXT_LENGTH=32768`). opencode still tries `registry.npmjs.org` (denied, harmless).
 - Unverified: a full Copilot run with a real token (hosts beyond api.github.com, e.g.
   `*.githubcopilot.com`, are allowlisted but untested). Target-repo dependency installs
   (npm/pip registries) are blocked by default; add hosts via `SandboxConfig.allowed_hosts`.

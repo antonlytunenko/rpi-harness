@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 ALLOW_HOST_ENV = "HARNESS_ALLOW_HOST"
 SANDBOX_REFUSED_EXIT_CODE = 2
+#: set to 1 on native Linux so the egress proxy can resolve host.docker.internal
+HOST_GATEWAY_ENV = "HARNESS_ADD_HOST_GATEWAY"
 
 GIT_NAME_ENV = "HARNESS_GIT_NAME"
 GIT_EMAIL_ENV = "HARNESS_GIT_EMAIL"
@@ -45,6 +47,7 @@ def _sandbox_config(backend: AgentBackend) -> SandboxConfig:
     return SandboxConfig(
         image=os.environ.get("HARNESS_IMAGE", backend.image),
         allowed_hosts=GITHUB_HOSTS + backend.allowed_hosts,
+        host_gateway=os.environ.get(HOST_GATEWAY_ENV) == "1",
     )
 
 

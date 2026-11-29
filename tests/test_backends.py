@@ -136,3 +136,93 @@ def test_claude_prepare_keeps_a_repositorys_own_claude_files(tmp_path):
     assert written == [
         ".claude/commands/implement.md", ".claude/commands/plan.md", ".claude/commands/research.md",
     ]
+
+
+# --- opencode + Ollama ------------------------------------------------------
+
+import json
+
+
+@pytest.fixture
+def opencode(monkeypatch):
+    monkeypatch.delenv("HARNESS_OLLAMA_URL", raising=False)
+    monkeypatch.delenv("HARNESS_OLLAMA_MODEL", raising=False)
+    return get_backend("opencode")
+
+
+def test_opencode_command_and_agent_name(opencode):
+    from harness.backends.opencode import AGENT_NAME
+    assert WORKFLOW.agent.meta["name"] == AGENT_NAME
+    assert opencode.command("do it") == [
+        "opencode", "run", "do it", "--agent", "harness", "--model", "ollama/qwen3-coder:30b",
+    ]
+
+
+def test_opencode_is_keyless_with_its_own_image_and_one_extra_egress_rule(opencode):
+    assert opencode.needs_model_token is False
+    assert opencode.credential_env("anything") == {}
+    assert opencode.npm_package == "opencode-ai"
+    assert opencode.image not in (get_backend("copilot").image, get_backend("claude").image)
+    assert opencode.allowed_hosts == ("host.docker.internal:11434",)
+
+
+def test_opencode_provider_config_travels_in_env_not_in_the_workspace(opencode):
+    cfg = json.loads(opencode.extra_env["OPENCODE_CONFIG_CONTENT"])
+    assert cfg["model"] == "ollama/qwen3-coder:30b"
+    prov = cfg["provider"]["ollama"]
+    assert prov["options"]["baseURL"] == "http://host.docker.internal:11434/v1"
+    assert "qwen3-coder:30b" in prov["models"]
+    assert cfg["share"] == "disabled" and cfg["autoupdate"] is False
+    assert cfg["permission"]["webfetch"] == "deny"
+    assert not any(f.endswith("opencode.json") for f in opencode.render(WORKFLOW))
+
+
+def test_opencode_url_and_model_from_environment(monkeypatch):
+    monkeypatch.setenv("HARNESS_OLLAMA_URL", "https://ollama.example.org/")
+    monkeypatch.setenv("HARNESS_OLLAMA_MODEL", "qwen3:32b")
+    b = get_backend("opencode")
+    assert b.allowed_hosts == ("ollama.example.org:443",)
+    assert b.command("x")[-1] == "ollama/qwen3:32b"
+    assert json.loads(b.extra_env["OPENCODE_CONFIG_CONTENT"])["provider"]["ollama"][
+        "options"]["baseURL"] == "https://ollama.example.org/v1"
+
+
+def test_opencode_rejects_a_relative_ollama_url(monkeypatch):
+    monkeypatch.setenv("HARNESS_OLLAMA_URL", "localhost")
+    with pytest.raises(ValueError, match="absolute URL"):
+        get_backend("opencode")
+
+
+def test_opencode_host_command_points_at_loopback_ollama(opencode, monkeypatch):
+    monkeypatch.delenv("HARNESS_OLLAMA_URL", raising=False)
+    argv = opencode.host_command("x")
+    assert argv[0] == "env" and argv[2:4] == ["opencode", "run"]
+    assert "http://localhost:11434/v1" in argv[1]
+
+
+def test_opencode_render_layout_and_tool_vocabulary(opencode):
+    files = opencode.render(WORKFLOW)
+    assert sorted(files) == [
+        ".opencode/agent/harness.md",
+        ".opencode/command/implement.md",
+        ".opencode/command/plan.md",
+        ".opencode/command/research.md",
+    ]
+    agent = files[".opencode/agent/harness.md"]
+    head = agent.split("---")[1]
+    assert "mode: primary" in head and "model:" not in head
+    for on in ("bash", "edit", "write", "read", "grep", "glob"):
+        assert f"  {on}: true" in head
+    assert "  webfetch: false" in head
+    assert "agent: harness" in files[".opencode/command/plan.md"]
+    assert "### Scope: `.tickets/ticket*/PLAN.md`" in agent
+    assert "\n# Implement Phase Constraints" not in agent
+
+
+def test_opencode_prepare_keeps_a_repositorys_own_files(opencode, tmp_path):
+    own = tmp_path / ".opencode" / "agent" / "harness.md"
+    own.parent.mkdir(parents=True)
+    own.write_text("mine")
+    written = opencode.prepare(tmp_path, WORKFLOW)
+    assert own.read_text() == "mine"
+    assert ".opencode/agent/harness.md" not in written

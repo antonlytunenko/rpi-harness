@@ -61,6 +61,9 @@ def build_agent_env(
             f"no repo token available for {repo_url} (set {REPO_TOKEN_ENV})"
         )
 
+    if not backend.needs_model_token:
+        return {**backend.extra_env, "GH_TOKEN": repo_token, "GITHUB_TOKEN": repo_token}
+
     model_token = os.environ.get(backend.model_token_env)
     if not model_token:
         if not backend.model_token_falls_back_to_repo_token:

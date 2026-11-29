@@ -85,3 +85,17 @@ def test_claude_env_has_api_key_and_no_copilot_token(monkeypatch):
     assert env["ANTHROPIC_API_KEY"] == "sk-ant-api03-x"
     assert env["GH_TOKEN"] == "repo-tok"
     assert "COPILOT_GITHUB_TOKEN" not in env and "repo-tok" not in env["ANTHROPIC_API_KEY"]
+
+
+def test_keyless_backend_needs_only_the_repo_token(monkeypatch):
+    monkeypatch.setenv("HARNESS_GH_TOKEN", "repo-tok")
+    env = build_agent_env("https://github.com/o/a", get_backend("opencode"))
+    assert env["GH_TOKEN"] == "repo-tok" and env["GITHUB_TOKEN"] == "repo-tok"
+    assert env["OPENCODE_DISABLE_AUTOUPDATE"] == "true"
+    assert not any("KEY" in k or "COPILOT" in k or "ANTHROPIC" in k for k in env)
+
+
+def test_keyless_backend_still_requires_the_repo_token(monkeypatch):
+    monkeypatch.delenv("HARNESS_GH_TOKEN", raising=False)
+    with pytest.raises(MissingCredentialError, match="HARNESS_GH_TOKEN"):
+        build_agent_env("https://github.com/o/a", get_backend("opencode"))

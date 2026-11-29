@@ -26,6 +26,7 @@ SETUP_FAILED_EXIT_CODE = 125
 
 PROXY_PORT = 3128
 PROXY_SCRIPT = "/opt/harness/egress_proxy.py"
+HOST_GATEWAY = "host.docker.internal"
 
 # Hosts every run needs for git/gh. A backend adds its own model-provider hosts
 # (AgentBackend.allowed_hosts). ``*.example.com`` matches subdomains only.
@@ -45,6 +46,8 @@ class SandboxConfig:
     pids_limit: int = 512
     timeout_s: int = 3600
     allowed_hosts: tuple[str, ...] = GITHUB_HOSTS
+    #: map host.docker.internal to the host gateway for the proxy (native Linux only)
+    host_gateway: bool = False
 
 
 class SandboxSetupError(RuntimeError):
@@ -114,9 +117,13 @@ def build_proxy_argv(
         "--network", network,
         "--memory", "256m",
         "--pids-limit", "128",
-        config.image,
-        "python3", PROXY_SCRIPT, "--port", str(PROXY_PORT),
     ]
+    # Docker/Rancher Desktop resolve host.docker.internal themselves (and forcing
+    # host-gateway there would point at the VM, not the machine). Native Linux needs it.
+    # Only the proxy, never the agent, can resolve the host.
+    if config.host_gateway:
+        argv += ["--add-host", f"{HOST_GATEWAY}:host-gateway"]
+    argv += [config.image, "python3", PROXY_SCRIPT, "--port", str(PROXY_PORT)]
     for host in config.allowed_hosts:
         argv += ["--allow", host]
     return argv

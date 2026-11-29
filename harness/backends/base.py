@@ -32,6 +32,9 @@ class AgentBackend(ABC):
     #: may a missing model token be replaced by the repo token? Only safe when the
     #: model provider authenticates with GitHub tokens; never send one elsewhere.
     model_token_falls_back_to_repo_token: bool = False
+    #: False for a keyless provider (e.g. a local Ollama): no model credential is
+    #: required or injected, and ``model_token_env`` is ignored.
+    needs_model_token: bool = True
 
     @abstractmethod
     def command(self, prompt: str) -> list[str]:
