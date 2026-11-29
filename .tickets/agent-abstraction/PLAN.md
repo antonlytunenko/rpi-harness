@@ -108,6 +108,13 @@ with `--allow-all-tools` on the host, which is the largest risk. Order: 1 → 4 
     rendered agent file (a bogus name lists `harness` among available agents).
   - Not done: a real Claude run with a valid credential; Copilot's command still does not
     pass `--agent harness` (the CLI supports it, but changing it is untested); README.
+- Real runs: a Copilot run after the refactor (issue to PR with `RESEARCH.md`) worked.
+  Findings fixed: the gate now re-reads label events (3 retries, 2s apart) while an active
+  label has no event yet, because GitHub's events API lags a few seconds behind a fresh
+  label (never retried for an unauthorized actor); the image now installs `gh` from
+  GitHub's apt repository (2.106 instead of Debian's 2.23, which lacked
+  `closingIssuesReferences` and failed `gh pr edit` on Projects-classic; the latter is
+  not re-verified live). Claude has no real run yet (needs `HARNESS_CLAUDE_TOKEN`).
 - Unverified: a full Copilot run with a real token (hosts beyond api.github.com, e.g.
   `*.githubcopilot.com`, are allowlisted but untested). Target-repo dependency installs
   (npm/pip registries) are blocked by default; add hosts via `SandboxConfig.allowed_hosts`.
