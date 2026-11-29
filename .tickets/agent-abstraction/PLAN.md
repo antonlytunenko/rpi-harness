@@ -80,6 +80,34 @@ with `--allow-all-tools` on the host, which is the largest risk. Order: 1 → 4 
   - Limits: comment filtering is instruction-level (the container token can still read all
     comments); an issue body written by a stranger is trusted once an authorized person
     labels it; the gate uses the operator's `gh` login on the host.
+- Phase 3: done (branch `feat/agent-backend-decoupling`).
+  - 3.1: `harness/backends/` (`AgentBackend`: `command`, `host_command`,
+    `credential_env`, `model_token_env`, `allowed_hosts`, `image`, `render`/`prepare`),
+    `CopilotBackend`, registry, `--agent` on `main.py` and `python -m harness run`.
+    Runner, tokens and sandbox host list no longer name Copilot; GitHub hosts are the
+    only sandbox default and the backend adds its own.
+  - 3.2: neutral workflow in `workflows/` (`harness.md`, `phases/`, `rules/`; neutral
+    tools `search/read/edit/shell/repo`, `scope` globs), loaded by `harness/workflow.py`.
+    `CopilotBackend.render` reproduces the previous `.github/` layout byte for byte
+    (checked against the committed files before they were deleted, including the
+    `model: claude-sonnet-4-5` pin, now an optional neutral `model` hint). The committed
+    `.github/{agents,prompts,instructions}` files are removed: they are rendered into each
+    clone (`python -m harness render --out DIR [--check]` still writes/checks them).
+    `workspace.provision` only clones; `run_item` calls `backend.prepare`.
+  - A test-only `FakeBackend` proves a second agent works through the same path.
+  - 6.2 done: `ClaudeBackend` (`claude -p … --agent harness --permission-mode
+    bypassPermissions`; `.claude/agents/harness.md` with the scoped rules appended, plus
+    `.claude/commands/<phase>.md`). One image per backend: `python -m harness build-image
+    --agent <name>` (Dockerfile `AGENT_NPM_PACKAGE` arg). Claude needs its own credential
+    (`HARNESS_CLAUDE_TOKEN`: `sk-ant-oat…` OAuth token or API key; the repo token is never
+    reused), sandbox egress is `api.anthropic.com` only with telemetry/updater disabled.
+    Interface changes the second backend forced: `npm_package`, `extra_env`,
+    `model_token_falls_back_to_repo_token`, and `MissingCredentialError`.
+  - Verified live for Claude (dummy key, no real model call): CLI runs in the sandbox,
+    honors the proxy, contacts only api.anthropic.com, and `--agent harness` resolves the
+    rendered agent file (a bogus name lists `harness` among available agents).
+  - Not done: a real Claude run with a valid credential; Copilot's command still does not
+    pass `--agent harness` (the CLI supports it, but changing it is untested); README.
 - Unverified: a full Copilot run with a real token (hosts beyond api.github.com, e.g.
   `*.githubcopilot.com`, are allowlisted but untested). Target-repo dependency installs
   (npm/pip registries) are blocked by default; add hosts via `SandboxConfig.allowed_hosts`.
