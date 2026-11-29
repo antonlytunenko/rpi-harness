@@ -88,3 +88,26 @@ def test_returns_sandbox_exit_code(monkeypatch):
     monkeypatch.setenv("HARNESS_FAKE_TOKEN", "k")
     with patch("harness.runner.run_in_sandbox", return_value=124):
         assert invoke_agent("/ws", "p", FakeBackend()) == 124
+
+
+def test_claude_backend_through_the_same_runner(monkeypatch):
+    monkeypatch.delenv("HARNESS_ALLOW_HOST", raising=False)
+    monkeypatch.delenv("HARNESS_IMAGE", raising=False)
+    monkeypatch.setenv("HARNESS_GH_TOKEN", "repo")
+    monkeypatch.setenv("HARNESS_CLAUDE_TOKEN", "sk-ant-api03-k")
+    with patch("harness.runner.run_in_sandbox", return_value=0) as sb:
+        invoke_agent("/ws", "p", get_backend("claude"))
+    args, kwargs = sb.call_args
+    assert args[1][:2] == ["claude", "-p"]
+    assert kwargs["env"]["ANTHROPIC_API_KEY"] == "sk-ant-api03-k"
+    assert kwargs["config"].image == "rpi-harness-agent-claude:latest"
+    assert kwargs["config"].allowed_hosts == GITHUB_HOSTS + ("api.anthropic.com",)
+
+
+def test_claude_without_model_credential_is_refused(monkeypatch):
+    monkeypatch.delenv("HARNESS_ALLOW_HOST", raising=False)
+    monkeypatch.setenv("HARNESS_GH_TOKEN", "repo")
+    monkeypatch.delenv("HARNESS_CLAUDE_TOKEN", raising=False)
+    with patch("harness.runner.run_in_sandbox") as sb:
+        assert invoke_agent("/ws", "p", get_backend("claude")) == 2
+    sb.assert_not_called()

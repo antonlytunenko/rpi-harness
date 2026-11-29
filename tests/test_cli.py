@@ -45,3 +45,17 @@ def test_render_check_detects_drift_and_render_fixes_it(tmp_path, capsys):
     assert "out of date: .github/agents/harness.md" in capsys.readouterr().err
     assert main(["render", "--out", str(tmp_path)]) == 0
     assert main(["render", "--check", "--out", str(tmp_path)]) == 0
+
+
+def test_build_image_command_uses_the_chosen_backend():
+    with patch("harness.__main__.build_image", return_value=0) as build:
+        assert main(["build-image", "--agent", "claude"]) == 0
+    backend, context = build.call_args.args
+    assert backend.name == "claude" and context == HARNESS_ROOT
+
+
+def test_run_accepts_claude_agent(tmp_path):
+    with patch("harness.__main__.run_item", return_value=0) as run_item:
+        main(["run", "--repo", "u", "--kind", "pr", "--number", "1",
+              "--work-dir", str(tmp_path), "--agent", "claude"])
+    assert run_item.call_args.kwargs["backend"].name == "claude"

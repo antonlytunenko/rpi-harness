@@ -69,3 +69,19 @@ def test_backend_extra_env_is_included(monkeypatch):
     monkeypatch.setenv("HARNESS_GH_TOKEN", "r")
     monkeypatch.setenv("HARNESS_FAKE_TOKEN", "k")
     assert build_agent_env("https://github.com/o/a", Quiet())["DISABLE_TELEMETRY"] == "1"
+
+
+def test_claude_requires_its_own_credential(monkeypatch):
+    monkeypatch.setenv("HARNESS_GH_TOKEN", "repo-tok")
+    monkeypatch.delenv("HARNESS_CLAUDE_TOKEN", raising=False)
+    with pytest.raises(MissingCredentialError, match="HARNESS_CLAUDE_TOKEN"):
+        build_agent_env("https://github.com/o/a", get_backend("claude"))
+
+
+def test_claude_env_has_api_key_and_no_copilot_token(monkeypatch):
+    monkeypatch.setenv("HARNESS_GH_TOKEN", "repo-tok")
+    monkeypatch.setenv("HARNESS_CLAUDE_TOKEN", "sk-ant-api03-x")
+    env = build_agent_env("https://github.com/o/a", get_backend("claude"))
+    assert env["ANTHROPIC_API_KEY"] == "sk-ant-api03-x"
+    assert env["GH_TOKEN"] == "repo-tok"
+    assert "COPILOT_GITHUB_TOKEN" not in env and "repo-tok" not in env["ANTHROPIC_API_KEY"]

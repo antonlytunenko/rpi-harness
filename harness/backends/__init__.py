@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from harness.backends.base import AgentBackend
+from harness.backends.claude import ClaudeBackend
 from harness.backends.copilot import CopilotBackend
 
 DEFAULT_BACKEND = "copilot"
 
 BACKENDS: dict[str, type[AgentBackend]] = {
     CopilotBackend.name: CopilotBackend,
+    ClaudeBackend.name: ClaudeBackend,
 }
 
 
