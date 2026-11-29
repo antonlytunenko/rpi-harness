@@ -115,6 +115,12 @@ with `--allow-all-tools` on the host, which is the largest risk. Order: 1 → 4 
   GitHub's apt repository (2.106 instead of Debian's 2.23, which lacked
   `closingIssuesReferences` and failed `gh pr edit` on Projects-classic; the latter is
   not re-verified live). Claude has no real run yet (needs `HARNESS_CLAUDE_TOKEN`).
+- Claude real run: worked end to end (issue to draft PR with `RESEARCH.md`; egress only
+  api.anthropic.com + GitHub). Findings fixed: commits now use an identity set by the
+  harness (`HARNESS_GIT_NAME`/`HARNESS_GIT_EMAIL`, default `rpi-harness`; the agent had
+  invented `harness@example.com`), and the image configures git to authenticate to
+  github.com through `gh auth git-credential` (reads the per-run `GH_TOKEN`; other hosts get
+  no credentials). Verified inside both images. Copilot after these two changes not re-run.
 - Unverified: a full Copilot run with a real token (hosts beyond api.github.com, e.g.
   `*.githubcopilot.com`, are allowlisted but untested). Target-repo dependency installs
   (npm/pip registries) are blocked by default; add hosts via `SandboxConfig.allowed_hosts`.
