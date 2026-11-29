@@ -21,6 +21,8 @@ import logging
 import os
 import re
 import subprocess
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
@@ -53,7 +55,23 @@ def _csv_env(name: str) -> set[str]:
 
 
 class Gate:
-    def __init__(self) -> None:
+    """Authorization checks.
+
+    GitHub's events API can lag a few seconds behind a just-applied label, so when an
+    active label has no event yet the events are re-read up to *event_retries* more
+    times, *event_retry_delay_s* apart, before denying. An event from an unauthorized
+    actor is never retried.
+    """
+
+    def __init__(
+        self,
+        event_retries: int = 3,
+        event_retry_delay_s: float = 2.0,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self._event_retries = event_retries
+        self._event_retry_delay_s = event_retry_delay_s
+        self._sleep = sleep
         self._trusted = _csv_env("HARNESS_TRUSTED_ACTORS")
         self._fork_ok = _csv_env("HARNESS_ALLOW_FORK_REPOS")
         self._authz_cache: dict[tuple[str, str], bool] = {}
@@ -109,14 +127,11 @@ class Gate:
         if not active:
             return _deny("item no longer carries an agent label")
 
-        events = self._gh_lines(
-            f"repos/{slug}/issues/{number}/events",
-            '.[] | select(.event=="labeled") | {label: .label.name, actor: .actor.login}',
-        )
-        if events is None:
+        appliers_by_label = self._label_appliers(slug, number, active)
+        if appliers_by_label is None:
             return _deny("could not read label events")
         for label in active:
-            appliers = [e["actor"] for e in events if e.get("label") == label]
+            appliers = appliers_by_label.get(label)
             if not appliers:
                 return _deny(f"no label event found for {label}")
             if not self.is_authorized_actor(slug, appliers[-1]):
@@ -125,6 +140,33 @@ class Gate:
         if kind == "pr":
             return self._check_fork(slug, number)
         return GateDecision(True, "ok")
+
+    def _label_appliers(
+        self, slug: str, number: int, active: list[str]
+    ) -> dict[str, list[str]] | None:
+        """Map each active label to the actors who applied it, oldest first.
+
+        Retries while some active label has no event yet. Returns None when the
+        events cannot be read at all.
+        """
+        for attempt in range(self._event_retries + 1):
+            events = self._gh_lines(
+                f"repos/{slug}/issues/{number}/events",
+                '.[] | select(.event=="labeled") | {label: .label.name, actor: .actor.login}',
+            )
+            if events is None:
+                return None
+            appliers: dict[str, list[str]] = {}
+            for event in events:
+                appliers.setdefault(event.get("label"), []).append(event.get("actor"))
+            if all(appliers.get(label) for label in active) or attempt == self._event_retries:
+                return appliers
+            logger.info(
+                "label event for %s #%d not visible yet, retrying (%d/%d)",
+                slug, number, attempt + 1, self._event_retries,
+            )
+            self._sleep(self._event_retry_delay_s)
+        return None  # pragma: no cover (loop always returns)
 
     def _check_fork(self, slug: str, number: int) -> GateDecision:
         out = self._gh(

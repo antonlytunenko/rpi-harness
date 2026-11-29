@@ -2,7 +2,12 @@
 from unittest.mock import MagicMock, patch
 
 from harness.backends import get_backend
-from harness.runner import invoke_agent
+from harness.runner import (
+    DEFAULT_GIT_EMAIL,
+    DEFAULT_GIT_NAME,
+    git_identity_env,
+    invoke_agent,
+)
 from harness.sandbox import GITHUB_HOSTS
 from tests.fakes import FakeBackend
 
@@ -24,6 +29,7 @@ def test_sandboxed_by_default_using_backend_command_env_and_hosts(monkeypatch):
     assert args[1] == ["fake-agent", "--prompt", "run harness"]
     assert kwargs["env"] == {
         "GH_TOKEN": "tok", "GITHUB_TOKEN": "tok", "FAKE_API_KEY": "model-tok",
+        **git_identity_env(),
     }
     cfg = kwargs["config"]
     assert cfg.image == "fake-agent-image:latest"
@@ -111,3 +117,25 @@ def test_claude_without_model_credential_is_refused(monkeypatch):
     with patch("harness.runner.run_in_sandbox") as sb:
         assert invoke_agent("/ws", "p", get_backend("claude")) == 2
     sb.assert_not_called()
+
+
+def test_git_identity_defaults_are_set_for_author_and_committer(monkeypatch):
+    monkeypatch.delenv("HARNESS_GIT_NAME", raising=False)
+    monkeypatch.delenv("HARNESS_GIT_EMAIL", raising=False)
+    assert git_identity_env() == {
+        "GIT_AUTHOR_NAME": DEFAULT_GIT_NAME, "GIT_COMMITTER_NAME": DEFAULT_GIT_NAME,
+        "GIT_AUTHOR_EMAIL": DEFAULT_GIT_EMAIL, "GIT_COMMITTER_EMAIL": DEFAULT_GIT_EMAIL,
+    }
+
+
+def test_git_identity_is_configurable_and_reaches_the_sandbox(monkeypatch):
+    monkeypatch.delenv("HARNESS_ALLOW_HOST", raising=False)
+    monkeypatch.setenv("HARNESS_GH_TOKEN", "t")
+    monkeypatch.setenv("HARNESS_FAKE_TOKEN", "k")
+    monkeypatch.setenv("HARNESS_GIT_NAME", "Review Bot")
+    monkeypatch.setenv("HARNESS_GIT_EMAIL", "bot@example.org")
+    with patch("harness.runner.run_in_sandbox", return_value=0) as sb:
+        invoke_agent("/ws", "p", FakeBackend())
+    env = sb.call_args.kwargs["env"]
+    assert env["GIT_AUTHOR_NAME"] == env["GIT_COMMITTER_NAME"] == "Review Bot"
+    assert env["GIT_AUTHOR_EMAIL"] == env["GIT_COMMITTER_EMAIL"] == "bot@example.org"

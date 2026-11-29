@@ -20,7 +20,7 @@ def make(labels=("agent-ready",), applier="owner", events=None, perms=None):
 
     class G(Gate):
         def __init__(self):
-            super().__init__()
+            super().__init__(sleep=lambda s: None)
             self.calls = []
 
         def _gh(self, *args):
@@ -88,6 +88,69 @@ def test_missing_event_denied():
     assert not make(events="").check(URL, "issue", 5).allowed
 
 
+def _lagging_gate(visible_after, applier="owner", perms=None):
+    """Gate whose label event only appears on the Nth events read."""
+    perms = {"owner": "admin", "rando": "read"} if perms is None else perms
+    sleeps = []
+
+    class G(Gate):
+        def __init__(self):
+            super().__init__(sleep=sleeps.append)
+            self.event_reads = 0
+
+        def _gh(self, *args):
+            ep = next((a for a in args if a.startswith("repos/")), "")
+            if ep.endswith("/issues/5"):
+                return json.dumps(["agent-ready"])
+            if "/collaborators/" in ep:
+                return perms.get(ep.split("/collaborators/")[1].split("/")[0])
+            if ep.endswith("/issues/5/events"):
+                self.event_reads += 1
+                if self.event_reads >= visible_after:
+                    return lines({"label": "agent-ready", "actor": applier})
+                return ""
+            return None
+
+    return G(), sleeps
+
+
+def test_event_lag_is_retried_until_the_label_event_appears():
+    gate, sleeps = _lagging_gate(visible_after=3)
+    assert gate.check(URL, "issue", 5).allowed
+    assert gate.event_reads == 3 and sleeps == [2.0, 2.0]
+
+
+def test_event_that_never_appears_is_denied_after_the_retry_budget():
+    gate, sleeps = _lagging_gate(visible_after=99)
+    d = gate.check(URL, "issue", 5)
+    assert not d.allowed and "no label event" in d.reason
+    assert gate.event_reads == 4 and len(sleeps) == 3      # 1 try + 3 retries
+
+
+def test_unauthorized_applier_is_not_retried():
+    gate, sleeps = _lagging_gate(visible_after=1, applier="rando")
+    assert not gate.check(URL, "issue", 5).allowed
+    assert gate.event_reads == 1 and sleeps == []
+
+
+def test_event_read_failure_is_not_retried_and_denies():
+    class G(Gate):
+        def __init__(self):
+            super().__init__(sleep=lambda s: None)
+            self.reads = 0
+
+        def _gh(self, *args):
+            ep = next((a for a in args if a.startswith("repos/")), "")
+            if ep.endswith("/issues/5"):
+                return json.dumps(["agent-ready"])
+            self.reads += 1
+            return None
+
+    g = G()
+    d = g.check(URL, "issue", 5)
+    assert not d.allowed and "could not read label events" in d.reason and g.reads == 1
+
+
 def test_gh_failure_denies():
     class Broken(Gate):
         def _gh(self, *a):
@@ -106,7 +169,7 @@ def test_non_github_url_denied():
 def _pr_gate(head, base_repo="o/r", **env):
     class G(Gate):
         def __init__(self):
-            super().__init__()
+            super().__init__(sleep=lambda s: None)
 
         def _gh(self, *args):
             ep = next((a for a in args if a.startswith("repos/")), "")
