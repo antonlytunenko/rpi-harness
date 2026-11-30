@@ -30,9 +30,13 @@ The Implement phase also has no step that collects which test files/cases were a
 
 ## Open Questions
 
-1. Should the report be posted in the same comment as the completion message, or as a separate comment?
-2. Should the report also be posted on the red path (with test changes), or only on green? The red path already includes output.
-3. What defines "test changes": files under `tests/` changed versus the base branch (e.g. git diff of test files), a list of added/modified test names, or the diff itself?
-4. Should the full pytest output be included or a summary (counts, duration) with truncation for large outputs?
-5. Should each of the up-to-3 test iterations be reported, or only the final run?
-6. Should both `workflows/harness.md` and `workflows/phases/implement.md` be updated, and is `.specs/harness-spec-001.md` expected to change?
+All answers below come from PR comments by `antonlytunenko` on 2026-11-30.
+
+1. **Resolved** — Same comment or separate? Answer: same message as the completion message ("Same message.", antonlytunenko, 2026-11-30).
+2. **Resolved** — Report on red path too? Answer: on both green and red paths ("On both.", antonlytunenko, 2026-11-30).
+3. **Resolved** — What defines "test changes"? Answer: new, updated or removed tests (antonlytunenko, 2026-11-30).
+4. **Resolved** — Full output or summary? Answer: a summary (antonlytunenko, 2026-11-30).
+5. **Resolved** — Report each iteration or only final? Answer: final run only (antonlytunenko, 2026-11-30).
+6. **Resolved, with a residual ambiguity** — Scope of files: "Only implement. spec is not intended to change, new spec should be added." (antonlytunenko, 2026-11-30). So `.specs/harness-spec-001.md` must not be edited; a new spec file is to be added instead. "Only implement" is read as limiting changes to Implement-phase behaviour.
+7. **Open** — Does "Only implement" still cover both `workflows/phases/implement.md` and `workflows/harness.md` (which duplicates the Implement phase at lines 218-227)? Not stated explicitly.
+8. **Open** — Name/location of the new spec file (existing spec is `.specs/harness-spec-001.md`; a new file would presumably follow the numbering, unconfirmed).
