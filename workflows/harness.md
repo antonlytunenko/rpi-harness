@@ -218,13 +218,15 @@ AFTER all steps:
 ### Final comment (green tests)
 
 ```
-gh pr comment --body "Implementation complete. All tests pass. Ready for human review. 🚀"
+gh pr comment --body "Implementation complete. All tests pass. Ready for human review.\n\n**Test changes:** <summary of new, updated or removed tests>\n\n**Final test run:** <summary of the final run>\n\n🚀"
 ```
+
+Determine test changes from the diff of test files against the base branch. Include the report in this single comment, never a separate one.
 
 ### Final comment (red tests after 3 cycles)
 
 ```
-gh pr comment --body "⚠️ Tests still failing after 3 fix iterations. Failure summary:\n\n\`\`\`\n<paste test output>\n\`\`\`\n\nHuman intervention required. 🚀"
+gh pr comment --body "⚠️ Tests still failing after 3 fix iterations. \n\n**Test changes:** <summary of new, updated or removed tests>\n\n**Final test run (failure summary):**\n\n\`\`\`\n<summary of the last test run>\n\`\`\`\n\nHuman intervention required. 🚀"
 ```
 
 ---

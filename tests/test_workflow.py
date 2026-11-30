@@ -56,3 +56,16 @@ def test_missing_required_key_rejected(tmp_path):
     (tmp_path / "harness.md").write_text("---\nname: h\ntools:\n  - read\n---\nbody\n")
     with pytest.raises(WorkflowError, match="description"):
         load_workflow(tmp_path)
+
+
+@pytest.mark.parametrize("rel", ["phases/implement.md", "harness.md"])
+def test_implement_final_comments_include_test_report(rel):
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    assert text.count("**Test changes:**") == 2  # green and red paths
+    assert text.count("**Final test run") == 2
+    assert "<paste test output>" not in text
+    assert "<full test output from last run>" not in text
+    for marker in ("Implementation complete.", "Tests still failing after 3 fix iterations"):
+        line = next(l for l in text.splitlines() if marker in l)
+        assert line  # comment present
+    assert text.count("🚀") >= 2
