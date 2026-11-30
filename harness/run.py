@@ -65,7 +65,7 @@ def run_item(
 
     logger.info("processing %s", item_key)
     try:
-        clone_path = provision(work_dir, repo_url)
+        clone_path = provision(work_dir, repo_url, kind, number)
     except RuntimeError as exc:
         logger.error("provision failed, skipping %s: %s", item_key, exc)
         return 1

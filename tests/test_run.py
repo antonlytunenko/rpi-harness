@@ -70,7 +70,7 @@ def test_provisions_prepares_with_backend_writes_comments_then_invokes_agent(tmp
     ):
         code = _run(gate=_gate(comments=comments), backend=backend, work="/w")
 
-    prov.assert_called_once_with("/w", URL)
+    prov.assert_called_once_with("/w", URL, "issue", 3)
     inv.assert_called_once_with(str(repo), build_prompt(URL, "issue", 3), backend, repo_url=URL)
     # the backend rendered the neutral workflow into the workspace
     assert (repo / ".fake" / "agent.md").is_file()
