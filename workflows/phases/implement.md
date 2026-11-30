@@ -80,12 +80,25 @@ After all steps are implemented:
 - If **all tests pass** → go to **Step 3 (green path)**.
 - If **tests still fail** → go to **Step 4 (red path)**.
 
+### Test report (used in Step 3 and Step 4)
+
+Before posting the final comment, build a short test report. Post it inside the single final comment, never as a separate comment:
+
+- **Test changes** — a summary of new, updated or removed tests. Determine them from the diff of test files against the base branch (e.g. `git diff --name-status <base>...HEAD -- <test paths>` and the diff content).
+- **Test run** — a summary (not the full output) of the final test run only, not earlier iterations.
+
 ### Step 3 — Green path (tests pass)
 
 ```
 git push
 gh pr ready
-gh pr comment --body "Implementation complete. All tests pass. Ready for human review. 🚀"
+gh pr comment --body "Implementation complete. All tests pass. Ready for human review.
+
+**Test changes:** <summary of new, updated or removed tests>
+
+**Final test run:** <summary of the final run>
+
+🚀"
 ```
 
 **STOP.**
@@ -96,10 +109,14 @@ gh pr comment --body "Implementation complete. All tests pass. Ready for human r
 git add -A
 git commit -m "wip: failing tests after 3 iterations"
 git push
-gh pr comment --body "⚠️ Tests still failing after 3 fix iterations. Failure summary:
+gh pr comment --body "⚠️ Tests still failing after 3 fix iterations.
+
+**Test changes:** <summary of new, updated or removed tests>
+
+**Final test run (failure summary):**
 
 \`\`\`
-<full test output from last run>
+<summary of the last test run>
 \`\`\`
 
 Human intervention required. 🚀"
